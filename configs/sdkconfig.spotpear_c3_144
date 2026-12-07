@@ -28,7 +28,7 @@ CONFIG_USJ_ENABLE_USB_SERIAL_JTAG=y
 CONFIG_ESP_COREDUMP_ENABLE_TO_NONE=y
 CONFIG_LOG_DEFAULT_LEVEL_WARN=y
 
-# Desativar ESP-Hosted e Wi-Fi Remote (corrige erro nas linhas 2994-2998)
+# Desativar ESP-Hosted e Wi-Fi Remote
 # CONFIG_ESP_WIFI_REMOTE_ENABLED is not set
 # CONFIG_ESP_HOSTED_ENABLED is not set
 
@@ -57,6 +57,9 @@ CONFIG_L_BTN=1
 CONFIG_R_BTN=1
 CONFIG_JOYSTICK_COM_PIN=-1
 
+# GhostScript obrigatorio em builds com tela (corrige erro nas linhas 3204-3210)
+CONFIG_ENABLE_GHOSTSCRIPT=y
+
 # Desativar perifericos ausentes para poupar RAM e Flash no C3
 # CONFIG_USING_SPI is not set
 # CONFIG_USING_MMC is not set
@@ -69,13 +72,12 @@ CONFIG_JOYSTICK_COM_PIN=-1
 # CONFIG_HAS_SUBGHZ is not set
 # CONFIG_HAS_NRF24 is not set
 # CONFIG_HAS_INFRARED is not set
-# CONFIG_ENABLE_GHOSTSCRIPT is not set
 # CONFIG_GHOSTESP_SINKHOLE_HTTPS is not set
 # CONFIG_GHOSTESP_SINKHOLE_HTTPS_MINT is not set
 # CONFIG_FATFS_USE_DYN_BUFFERS is not set
 CONFIG_ETH_ENABLED=n
 
-# Bluetooth NimBLE (perfil reduzido e sem BLE 5.0, igual ao sdkconfig.default.esp32c3)
+# Bluetooth NimBLE (perfil reduzido e sem BLE 5.0)
 CONFIG_BT_ENABLED=y
 CONFIG_BT_NIMBLE_ENABLED=y
 CONFIG_BT_CONTROLLER_ENABLED=y
