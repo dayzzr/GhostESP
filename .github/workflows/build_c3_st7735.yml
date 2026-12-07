@@ -1,0 +1,93 @@
+name: Build Spotpear ESP32-C3 ST7735
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build Spotpear C3 1.44"
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - uses: actions/cache@v4
+        id: cache-idf
+        with:
+          path: |
+            ~/esp-idf
+            ~/.espressif
+          key: esp-idf-v6.1-${{ runner.os }}-v1
+
+      - name: Install ESP-IDF Dependencies
+        if: steps.cache-idf.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y wget git flex bison gperf python3-pip python3-setuptools cmake ninja-build ccache libffi-dev libssl-dev dfu-util
+
+      - name: Install ESP-IDF
+        if: steps.cache-idf.outputs.cache-hit != 'true'
+        run: |
+          git clone -b v6.1 --depth 1 --recursive https://github.com/espressif/esp-idf.git ~/esp-idf
+          ~/esp-idf/install.sh esp32c3
+
+      - name: Patch ESP-IDF gdbstub compatibility
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          gdbstub = Path.home() / "esp-idf/components/esp_gdbstub/src/gdbstub.c"
+          source = gdbstub.read_text(encoding="utf-8")
+          helper_guard = re.compile(
+              r"#if\s*\(?\s*CONFIG_ESP_SYSTEM_GDBSTUB_RUNTIME\s*\|\|\s*CONFIG_ESP_GDBSTUB_SUPPORT_TASKS\s*\)?"
+          )
+          if helper_guard.search(source):
+              source = helper_guard.sub("#if 1", source)
+              gdbstub.write_text(source, encoding="utf-8")
+          PY
+
+      - name: Build Firmware
+        env:
+          SDKCONFIG_DEFAULTS: "sdkconfig.defaults"
+        run: |
+          rm -f sdkconfig sdkconfig.defaults
+          cp configs/sdkconfig.spotpear_c3_144 sdkconfig.defaults
+          . ~/esp-idf/export.sh
+          export CMAKE_BUILD_PARALLEL_LEVEL=$(nproc)
+          idf.py set-target esp32c3
+          idf.py build
+
+      - name: Package ZIP + merged.bin
+        run: |
+          . ~/esp-idf/export.sh
+          ARTIFACT_DIR="packaged_spotpear_c3_144"
+          mkdir -p "$ARTIFACT_DIR"
+          cp build/partition_table/partition-table.bin "$ARTIFACT_DIR/partitions.bin"
+          cp build/bootloader/bootloader.bin "$ARTIFACT_DIR/bootloader.bin"
+          cp build/Ghost_ESP_IDF.bin "$ARTIFACT_DIR/firmware.bin"
+
+          BOOT_OFFSET=$(python3 scripts/partition_table.py bootloader-offset esp32c3)
+          APP_OFFSET=$(python3 scripts/partition_table.py offset "$ARTIFACT_DIR/partitions.bin")
+
+          python3 -m esptool --chip esp32c3 merge_bin \
+            --output "$ARTIFACT_DIR/merged.bin" \
+            --flash_mode dio \
+            --flash_freq 40m \
+            --flash_size 4MB \
+            --target-offset 0x0 \
+            "$BOOT_OFFSET" "$ARTIFACT_DIR/bootloader.bin" \
+            0x8000 "$ARTIFACT_DIR/partitions.bin" \
+            "$APP_OFFSET" "$ARTIFACT_DIR/firmware.bin"
+
+          zip -j spotpear-c3-144.zip "$ARTIFACT_DIR"/*
+          ls -lh spotpear-c3-144.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spotpear-c3-144
+          path: spotpear-c3-144.zip
